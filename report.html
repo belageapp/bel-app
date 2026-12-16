@@ -527,6 +527,9 @@ async function loadOfficeData(officeName, year) {
     const mk = `${y}-${String(m).padStart(2,'0')}`;
     return reportDays[mk] ? reportDays[mk].size : 0;
   });
+  // サービス別の稼働日数：そのサービスの人数がある月だけ事業所の稼働日数を持たせる
+  // （エリア・全社で合算したとき、そのサービスを提供していない事業所の稼働日が分母に入らないように）
+  Object.values(byService).forEach(sv => { sv.aWd = aWd.map((w,i)=> sv.aPpl[i]>0 ? w : 0); });
   const aPpl   = aTotals.map(t=>t.people);
   const aBasic = aTotals.map(t=>t.basicRev);
   const aBody  = aTotals.map(t=>t.bodyRev);
@@ -727,8 +730,10 @@ function renderAreaTable(data, title, isSummary=false, officeCount=0) {
 // 貢献人数・貢献報酬とその内訳4区分のみを表示する）
 function renderServiceTable(sv, title, aWd) {
   const { aPpl, aBasic, aBody, aActR, aTreat, aRev } = sv;
-  // 貢献人数／日は事業所（グループ）単位の実績稼働日数で割った値（稼働日数はサービス別に持てないため）
-  const aPpd = MONTHS_ARR.map((_,i)=> (aWd && aWd[i]) ? aPpl[i]/aWd[i] : 0);
+  // 貢献人数／日＝1事業所あたりの1日の人数。そのサービスを提供した事業所の実績稼働日数で割る
+  // （sv.aWd。単独事業所モードなど sv.aWd がないときは事業所（グループ）の稼働日数）
+  const wd = sv.aWd || aWd;
+  const aPpd = MONTHS_ARR.map((_,i)=> (wd && wd[i]) ? aPpl[i]/wd[i] : 0);
   function cols(arr, fmt, cls='') {
     const h1 = arr.slice(0,6).map(v=>`<td class="${cls}">${fmt(v)}</td>`).join('');
     const sh1 = sum(arr.slice(0,6));
@@ -1065,11 +1070,12 @@ function mergeOfficeData(dataList) {
     });
     Object.entries(d.byService||{}).forEach(([svc,sv])=>{
       if (!merged.byService[svc]) {
-        merged.byService[svc] = {aPpl:zero12(),aBasic:zero12(),aBody:zero12(),aActR:zero12(),aTreat:zero12(),aRev:zero12()};
+        merged.byService[svc] = {aPpl:zero12(),aBasic:zero12(),aBody:zero12(),aActR:zero12(),aTreat:zero12(),aRev:zero12(),aWd:zero12()};
       }
       const m = merged.byService[svc];
       MONTHS_ARR.forEach((_,i)=>{
         m.aPpl[i]   += sv.aPpl[i]||0;
+        m.aWd[i]    += (sv.aWd ? sv.aWd[i] : d.aWd[i])||0;
         m.aBasic[i] += sv.aBasic[i]||0;
         m.aBody[i]  += sv.aBody[i]||0;
         m.aActR[i]  += sv.aActR[i]||0;
@@ -1231,7 +1237,8 @@ function areaCompactRowSpecs(data) {
 // renderServiceTableと同じ7行（貢献人数／月・貢献人数／日・貢献報酬とその内訳4区分）の行定義
 function serviceRowSpecs(sv, aWd) {
   const { aPpl, aBasic, aBody, aActR, aTreat, aRev } = sv;
-  const aPpd = MONTHS_ARR.map((_,i)=> (aWd && aWd[i]) ? aPpl[i]/aWd[i] : 0);
+  const wd = sv.aWd || aWd;
+  const aPpd = MONTHS_ARR.map((_,i)=> (wd && wd[i]) ? aPpl[i]/wd[i] : 0);
   return [
     { cat:'actual', label:'貢献人数／月', vals: xlRowSum(aPpl), numFmt:'#,##0' },
     { cat:'actual', label:'貢献人数／日', vals: xlRowAvg(aPpd), numFmt:'0.0' },
