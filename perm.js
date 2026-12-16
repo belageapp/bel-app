@@ -35,6 +35,13 @@ const USER_BASE = [
   'morning.write.own', // 自分が担当の事業所の朝礼報告
 ];
 
+// ── 旧ロールに常に付く権限（個別付与の有無にかかわらず） ──
+// 未来創造ToDoは事業所の管理者（unit_manager・manager）も追加・編集する（代表の決定 2026-12-16）
+const ROLE_BASE = {
+  unit_manager: ['todo.edit'],
+  manager:      ['todo.edit'],
+};
+
 // ── admin 専用（supporterにも与えない） ──────────────
 const ADMIN_ONLY = [
   'daily.reset',   // 実績リセット
@@ -70,6 +77,7 @@ export function can(userData, flag) {
   if (ADMIN_ONLY.includes(flag)) return false;
   if (tier === 'supporter') return true;
   if (USER_BASE.includes(flag)) return true;
+  if ((ROLE_BASE[userData.role] || []).includes(flag)) return true;
   if (tier === 'editor') return permissions.includes(flag);
   return false;
 }

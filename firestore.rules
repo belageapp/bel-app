@@ -51,6 +51,8 @@ service cloud.firestore {
              || (roleOf() == 'area_manager' && p in ['todo.edit', 'workdays.approve', 'morning.write'])
              || (roleOf() == 'unit_manager' && p in ['workdays.approve', 'morning.write'])
            ))
+        // 未来創造ToDoは unit_manager・manager も追加・編集できる（perm.js の ROLE_BASE、2026-12-16）
+        || (roleOf() in ['unit_manager', 'manager'] && p == 'todo.edit')
       );
     }
 
